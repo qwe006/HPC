@@ -1,0 +1,101 @@
+#include <iostream>
+#include <vector>
+#include <cmath>
+#include <omp.h>
+
+using namespace std;
+
+struct Point {
+    double x, y;
+    int cluster;
+};
+
+// Distance Function
+double distance(Point a, Point b) {
+
+    return sqrt((a.x - b.x) * (a.x - b.x) +
+                (a.y - b.y) * (a.y - b.y));
+}
+
+int main() {
+
+    // Sample dataset
+    vector<Point> points = {
+        {1, 2, -1},
+        {2, 1, -1},
+        {3, 2, -1},
+        {8, 8, -1},
+        {9, 8, -1},
+        {8, 9, -1}
+    };
+
+    int n = points.size();
+    int K = 2;
+    int iterations = 5;
+
+    // Initial centroids
+    vector<Point> centroids(K);
+
+    centroids[0] = points[0];
+    centroids[1] = points[3];
+
+    // K-Means iterations
+    for (int iter = 0; iter < iterations; iter++) {
+
+        // Step 1: Assign clusters (Parallel)
+        #pragma omp parallel for
+        for (int i = 0; i < n; i++) {
+
+            double minDist = 1e9;
+            int clusterID = 0;
+
+            for (int j = 0; j < K; j++) {
+
+                double dist = distance(points[i], centroids[j]);
+
+                if (dist < minDist) {
+                    minDist = dist;
+                    clusterID = j;
+                }
+            }
+
+            points[i].cluster = clusterID;
+        }
+
+        // Step 2: Update centroids
+        vector<double> sumX(K, 0);
+        vector<double> sumY(K, 0);
+        vector<int> count(K, 0);
+
+        for (int i = 0; i < n; i++) {
+
+            int c = points[i].cluster;
+
+            sumX[c] += points[i].x;
+            sumY[c] += points[i].y;
+            count[c]++;
+        }
+
+        for (int j = 0; j < K; j++) {
+
+            if (count[j] != 0) {
+
+                centroids[j].x = sumX[j] / count[j];
+                centroids[j].y = sumY[j] / count[j];
+            }
+        }
+    }
+
+    // Print Results
+    cout << "Final Clusters:\n\n";
+
+    for (int i = 0; i < n; i++) {
+
+        cout << "Point (" << points[i].x
+             << ", " << points[i].y
+             << ") -> Cluster "
+             << points[i].cluster << endl;
+    }
+
+    return 0;
+}
